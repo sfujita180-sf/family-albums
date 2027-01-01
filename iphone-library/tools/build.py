@@ -17,8 +17,17 @@ def page(title, body, root):
 <link rel="apple-touch-icon" href="{root}icon.jpg?v=2"><link rel="manifest" href="{root}app.webmanifest" crossorigin="use-credentials">
 <title>{html.escape(title)}</title><style>{CSS}</style><body>{body}</body></html>"""
 
-BOX = """<button id="up" aria-label="上へ戻る">↑</button><div id="box" role="dialog" aria-label="写真"><div class="track"><div class="slide"></div><div class="slide"></div><div class="slide"></div></div><span id="when"></span><span id="place" hidden></span><span id="fans" hidden></span><div id="talk" role="dialog" aria-label="コメント"><div class="head"><b>コメント</b><button type="button" id="talkx" aria-label="コメントを閉じる">×</button></div><ul></ul><form><input name="who" maxlength="20" placeholder="お名前" autocomplete="nickname" required><div><input name="body" maxlength="500" placeholder="ひとこと書く" autocomplete="off" required><button>送る</button></div></form></div><button class="nav prev" aria-label="前へ">‹</button><button class="nav next" aria-label="次へ">›</button><button class="x" aria-label="閉じる">×</button><button id="pause" aria-label="スライドショー">▶</button><button id="save" aria-label="保存">⤓</button><div class="strip"></div><div class="tools"><button id="like"></button><button id="say"></button><button id="add"></button><button id="swap"></button><button id="star"></button><button id="trash"></button></div></div><div id="toast" role="status"><span></span><button>元に戻す</button></div><div id="pickbar"><button id="pickgo"></button><button id="pickno">やめる</button></div>"""
-JS = BOX + '<script>' + open(f'{lib}/tools/album.js').read() + '</script>'
+BOX = """<button id="up" aria-label="上へ戻る" data-en-label="Back to top">↑</button><div id="box" role="dialog" aria-label="写真" data-en-label="Photo"><div class="track"><div class="slide"></div><div class="slide"></div><div class="slide"></div></div><span id="when"></span><span id="place" hidden></span><span id="fans" hidden></span><div id="talk" role="dialog" aria-label="コメント" data-en-label="Comments"><div class="head"><b data-en="Comments">コメント</b><button type="button" id="talkx" aria-label="コメントを閉じる" data-en-label="Close comments">×</button></div><ul></ul><form><input name="who" maxlength="20" placeholder="お名前" data-en-ph="Your name" autocomplete="nickname" required><div><input name="body" maxlength="500" placeholder="ひとこと書く" data-en-ph="Write a comment" autocomplete="off" required><button data-en="Send">送る</button></div></form></div><button class="nav prev" aria-label="前へ" data-en-label="Previous">‹</button><button class="nav next" aria-label="次へ" data-en-label="Next">›</button><button class="x" aria-label="閉じる" data-en-label="Close">×</button><button id="pause" aria-label="スライドショー" data-en-label="Slideshow">▶</button><button id="save" aria-label="保存" data-en-label="Save">⤓</button><div class="strip"></div><div class="tools"><button id="like"></button><button id="say"></button><button id="add"></button><button id="swap"></button><button id="star"></button><button id="trash"></button></div></div><div id="toast" role="status"><span></span><button data-en="Undo">元に戻す</button></div><div id="pickbar"><button id="pickgo"></button><button id="pickno" data-en="Cancel">やめる</button></div>"""
+I18N = '<script>' + open(f'{lib}/tools/i18n.js').read() + '</script>'
+JS = BOX + I18N + '<script>' + open(f'{lib}/tools/album.js').read() + '</script>'
+# English for titles, chapters and place names (family data, so it lives with the albums, not with the code)
+EN = json.load(open(f'{albums}/i18n_en.json')) if os.path.exists(f'{albums}/i18n_en.json') else {}
+untranslated = set()
+def en(ja):
+    if ja not in EN: untranslated.add(ja)
+    return EN.get(ja, ja)
+def tr(ja, english=None):  # attribute that i18n.js swaps in
+    return f'data-en="{html.escape(english if english is not None else en(ja))}"'
 
 def ratio(path):  # width / height, read from the JPEG header
     d = open(path, 'rb').read(); i = 2
@@ -34,6 +43,10 @@ def convert_hdr(src, out, rot):  # HDR to SDR with VideoToolbox; the rotation is
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-hwaccel', 'videotoolbox', '-hwaccel_output_format', 'videotoolbox_vld', '-noautorotate', '-display_rotation', '0', '-i', src, '-map', '0:v:0', '-map', '0:a:0?',
                     '-vf', 'scale_vt=w=1280:h=720:color_matrix=bt709:color_primaries=bt709:color_transfer=bt709,hwdownload,format=p010le,format=yuv420p' + turn,
                     '-c:v', 'libx264', '-crf', '23', '-c:a', 'aac', '-b:a', '96k', out], check=True)
+
+def count_en(data):
+    p, v = sum(len(c['photos']) for c in data), sum(len(c['videos']) for c in data)
+    return f"{p} photo{'s' * (p != 1)}" + (f" · {v} video{'s' * (v != 1)}" if v else '')
 
 cards = []
 middleware = os.path.join(os.path.dirname(os.path.realpath(__file__)), '../../albums/web/functions/_middleware.js')
@@ -69,7 +82,7 @@ for conf in sorted(glob.glob(f"{albums}/{os.environ.get('ONLY') or '*'}/album.js
                     os.replace(tmp.replace('.mov', '.mp4'), mp4)
                 subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', str(a.get('poster', {}).get(f, 0)), '-i', mp4, '-frames:v', '1', f'{out}/video/{v}.jpg'], check=True)
             vs.append(v)
-        data.append({'title': c['title'], 'photos': ps, 'videos': vs})
+        data.append({'title': c['title'], 'en': en(c['title']), 'photos': ps, 'videos': vs})
     gfile = os.path.join(os.path.dirname(conf), 'groups.json'); scenes = []
     if os.path.exists(gfile):
         groups = json.load(open(gfile))
@@ -79,7 +92,7 @@ for conf in sorted(glob.glob(f"{albums}/{os.environ.get('ONLY') or '*'}/album.js
                     if not os.path.exists(f"{out}/{d}/{i['img']}"): jobs.append(f"{lib}/originals/{i['f']}\t{out}/{d}/{i['img']}\t{px}")
             scenes.append({'id': g['items'][0]['f'], 'chapter': g['chapter'], 'files': {i['f']: i['img'] for i in g['items']}})
         tpl = open(f'{lib}/tools/shared-picker.html').read()
-        open(f'{out}/pick.html', 'w').write(tpl.replace('__TITLE__', html.escape(a['title'])).replace('__ID__', aid).replace('__DATA__', js(groups)))
+        open(f'{out}/pick.html', 'w').write(tpl.replace('__I18N__', I18N).replace('__TITLE_EN__', html.escape(en(a['title']))).replace('__TITLE__', html.escape(a['title'])).replace('__ID__', aid).replace('__DATA__', js(groups)))
     jobs = list(dict.fromkeys(jobs))
     used = {p['f'] for c in data for p in c['photos']} | {n for s in scenes for n in s['files'].values()}
     for d in ('img', 'thumb'):
@@ -98,18 +111,18 @@ for conf in sorted(glob.glob(f"{albums}/{os.environ.get('ONLY') or '*'}/album.js
     cover = os.path.splitext(a['cover'])[0] + '.jpg'
     pfile = os.path.join(os.path.dirname(conf), 'places.json')
     places = {k: v for k, v in (json.load(open(pfile)) if os.path.exists(pfile) else {}).items() if k in used}
-    body = (f"<div class='hero'><img src='img/{html.escape(cover)}' alt=''><a class='back' href='../index.html'>‹ アルバム一覧</a>"
-            f"<div class='cap'><h1>{html.escape(a['title'])}</h1><p>{html.escape(a['subtitle'])}</p></div></div>"
-            "<div class='bar'><div class='row'><div class='tabs'><button data-tab='all'>ぜんぶ<small></small></button><button data-tab='full'>全写真<small></small></button><button data-tab='best'>ベスト<small></small></button><button data-tab='video'>動画<small></small></button><button data-tab='rest'>未収録<small></small></button></div>"
-            "<button class='pill' id='play' aria-label='スライドショー'>▶</button></div><nav class='chips'></nav></div><div class='wrap'><div id='main'></div>"
-            + (f"<div class='foot'><a class='pill' href='pick.html'>📷 みんなで写真を選ぶ</a></div>" if scenes else '') + "</div>"
+    body = (f"<div class='hero'><img src='img/{html.escape(cover)}' alt=''><a class='back' href='../index.html' data-en='‹ All albums'>‹ アルバム一覧</a><button class='lang'></button>"
+            f"<div class='cap'><h1 {tr(a['title'])}>{html.escape(a['title'])}</h1><p {tr(a['subtitle'])}>{html.escape(a['subtitle'])}</p></div></div>"
+            "<div class='bar'><div class='row'><div class='tabs'><button data-tab='all'><span data-en='Album'>ぜんぶ</span><small></small></button><button data-tab='full'><span data-en='All'>全写真</span><small></small></button><button data-tab='best'><span data-en='Best'>ベスト</span><small></small></button><button data-tab='video'><span data-en='Videos'>動画</span><small></small></button><button data-tab='rest'><span data-en='Others'>未収録</span><small></small></button></div>"
+            "<button class='pill' id='play' aria-label='スライドショー' data-en-label='Slideshow'>▶</button></div><nav class='chips'></nav></div><div class='wrap'><div id='main'></div>"
+            + (f"<div class='foot'><a class='pill' href='pick.html' data-en='📷 Pick photos together'>📷 みんなで写真を選ぶ</a></div>" if scenes else '') + "</div>"
             f"<script>const RATIO={js({n: ratio(f'{out}/thumb/{n}') for n in sorted(used)})};</script>"
-            f"<script>const DATA={js(data)};const AID={js(aid)},SCENES={js(scenes)},PLACES={js(places)}</script>" + JS)
+            f"<script>const DATA={js(data)};const AID={js(aid)},SCENES={js(scenes)},PLACES={js(places)},PLACES_EN={js({v: en(v) for v in places.values()})}</script>" + JS)
     open(f'{out}/index.html', 'w').write(page(a['title'], body, '../'))
     assert bool(a.get('private')) == (aid in PRIVATE), f'{aid}: "private" in album.json and PRIVATE in _middleware.js disagree'
-    cards.append((a['order'], f"<a {'data-private ' if a.get('private') else ''}href='{aid}/index.html'><img src='{aid}/img/{html.escape(cover)}' alt=''><div class='t'><h2>{html.escape(a['title'])}</h2><p>{html.escape(a['subtitle'])}</p><p class='n'>写真 {sum(len(c['photos']) for c in data)}枚" + (f"・動画 {sum(len(c['videos']) for c in data)}本" if any(c['videos'] for c in data) else '') + f"</p></div></a>", f'{out}/img/{cover}', bool(a.get('private'))))
+    cards.append((a['order'], f"<a {'data-private ' if a.get('private') else ''}href='{aid}/index.html'><img src='{aid}/img/{html.escape(cover)}' alt=''><div class='t'><h2 {tr(a['title'])}>{html.escape(a['title'])}</h2><p {tr(a['subtitle'])}>{html.escape(a['subtitle'])}</p><p class='n' {tr(None, count_en(data))}>写真 {sum(len(c['photos']) for c in data)}枚" + (f"・動画 {sum(len(c['videos']) for c in data)}本" if any(c['videos'] for c in data) else '') + f"</p></div></a>", f'{out}/img/{cover}', bool(a.get('private'))))
 cards.sort()
-open(f'{site}/index.html', 'w').write(page('家族アルバム', "<div class='wrap'><header class='top'><h1>家族アルバム</h1><p>わが家の思い出</p></header><div class='cards'>" + ''.join(c[1] for c in cards) + "</div><div class='foot'><a class='out-link' href='/cdn-cgi/access/logout' onclick=\"if(!confirm('ログアウトしますか？'))return false;try{localStorage.removeItem('who')}catch(e){}\">ログアウト</a></div></div>", ''))
+open(f'{site}/index.html', 'w').write(page('家族アルバム', "<div class='wrap'><button class='lang'></button><header class='top'><h1 data-en='Family Album'>家族アルバム</h1><p data-en='Our memories'>わが家の思い出</p></header><div class='cards'>" + ''.join(c[1] for c in cards) + "</div><div class='foot'><a class='out-link' href='/cdn-cgi/access/logout' onclick=\"if(!confirm(T('ログアウトしますか？','Sign out?')))return false;try{localStorage.removeItem('who')}catch(e){}\" data-en='Sign out'>ログアウト</a></div></div>" + I18N, ''))
 if os.path.exists(f'{albums}/icon-source.jpg'):  # the home-screen icon
     subprocess.run(['cp', f'{albums}/icon-source.jpg', f'{site}/icon.jpg'], check=True)
 else:
@@ -117,4 +130,5 @@ else:
     subprocess.run(['sips', '-c', '512', '512', f'{site}/icon.jpg'], check=True, capture_output=True)
 json.dump({'name': '家族アルバム', 'short_name': 'アルバム', 'start_url': './index.html', 'display': 'standalone', 'background_color': '#fbf6ee',
            'icons': [{'src': 'icon.jpg?v=2', 'sizes': '512x512', 'type': 'image/jpeg'}]}, open(f'{site}/app.webmanifest', 'w'), ensure_ascii=False)
+if untranslated: print('no English for:', ', '.join(sorted(untranslated)))
 print('built', len(cards), 'album(s)')

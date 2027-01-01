@@ -2,9 +2,12 @@ const $=s=>document.querySelector(s),box=$('#box'),track=$('.track'),main=$('#ma
 let dirty=false,list=[],thumbs=[],i=0,timer=null,tab='all',file=null,lock=null;
 const isOpen=()=>box.classList.contains('on');
 let peek=null,pending=null,shownFile='';
+const failed=()=>T('保存できませんでした。再読み込みしてください','Could not save. Please reload.'),shown=n=>n==='家族'?T('家族','Family'):n;
+const MONTHS='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const when=d=>T(d[1]+'年'+ +d[2]+'月'+ +d[3]+'日 ',MONTHS[d[2]-1]+' '+ +d[3]+', '+d[1]+' ')+d[4]+':'+d[5];
 const now=()=>peek||list[i],at=k=>list[(i+k+list.length)%list.length];
 const lab=(el,icon,text)=>{el.innerHTML='<b></b><span></span>';el.firstChild.textContent=icon;el.lastChild.textContent=text};
-lab($('#swap'),'⇄','入れ替え');
+lab($('#swap'),'⇄',T('入れ替え','Swap'));
 // A slide keeps its <img>, so a neighbour that is already decoded slides in without a redraw.
 function fill(slide,p,fade){
   if(slide.dataset.f===p.f)return;slide.dataset.f=p.f;
@@ -18,8 +21,8 @@ function fill(slide,p,fade){
 function render(fade){
   const p=now(),[a,b,c]=track.children;zoom(1);fill(b,p,fade);fill(a,at(-1));fill(c,at(1));
   const d=p.f.match(/^(\d+)-(\d+)-(\d+)_(\d\d)(\d\d)/);
-  const at_=PLACES[p.f],pl=$('#place');pl.hidden=!at_;pl.textContent=at_?'📍 '+at_:'';if(draftFor&&draftFor!==p.f){form.body.value='';draftFor=''}talkDraw();
-  mark();$('#when').textContent=(d?d[1]+'年'+ +d[2]+'月'+ +d[3]+'日 '+d[4]+':'+d[5]+'　':'')+(i+1)+' / '+list.length;
+  const at_=EN?PLACES_EN[PLACES[p.f]]||PLACES[p.f]:PLACES[p.f],pl=$('#place');pl.hidden=!at_;pl.textContent=at_?'📍 '+at_:'';if(draftFor&&draftFor!==p.f){form.body.value='';draftFor=''}talkDraw();
+  mark();$('#when').textContent=(d?when(d)+'　':'')+(i+1)+' / '+list.length;
   if(shownFile!==p.f){shownFile=p.f;file=null;fetch('img/'+p.f).then(r=>r.ok?r.blob():null).then(x=>{if(x&&now()===p)file=new File([x],p.f,{type:'image/jpeg'})}).catch(()=>{})}
 }
 function show(n,fade){i=(n+list.length)%list.length;peek=null;render(fade)}
@@ -36,20 +39,20 @@ function strip(){
     for(const f of fs){const b=document.createElement('button'),m=new Image();m.src='thumb/'+f;m.alt='';b.dataset.f=f;b.append(m);
       b.onclick=()=>{stop();commit();const q=find(f)||extra[f]||(extra[f]={f,best:false});peek=q===list[i]?null:q;render(180)};row.append(b)}}
   if(fs.length<2)return;const out=fs.filter(f=>!find(f)).length;
-  el.querySelector('p').textContent='この場面 '+fs.length+'枚'+(out?'・未収録 '+out+'枚':'・すべて収録中');
+  el.querySelector('p').textContent=T('この場面 '+fs.length+'枚'+(out?'・未収録 '+out+'枚':'・すべて収録中'),'This scene: '+plural(fs.length,'photo')+(out?' · '+out+' not in album':' · all in album'));
   const row=el.querySelector('div');
   for(const b of row.children){const f=b.dataset.f;b.classList.toggle('in',!!find(f));const on=f===now().f;b.classList.toggle('on',on);
     if(on)row.scrollTo({left:b.offsetLeft-row.clientWidth/2+b.clientWidth/2,behavior:'smooth'})}
 }
 function mark(){const p=now(),s=sceneOf(p.f),in_=!!find(p.f),a=$('#add'),w=$('#swap'),gone=dead.has(p.f);
-  lab($('#trash'),gone?'↩':'🗑',gone?'戻す':'ゴミ箱');
-  a.hidden=!s||gone;lab(a,in_?'✓':'＋',in_?'収録中':'追加');a.classList.toggle('kept',in_);a.title=in_?'タップで外す':'アルバムに追加';
+  lab($('#trash'),gone?'↩':'🗑',gone?T('戻す','Restore'):T('ゴミ箱','Trash'));
+  a.hidden=!s||gone;lab(a,in_?'✓':'＋',in_?T('収録中','In album'):T('追加','Add'));a.classList.toggle('kept',in_);a.title=in_?T('タップで外す','Tap to remove'):T('アルバムに追加','Add to album');
   w.hidden=!(s&&!in_&&!gone&&base());
-  const b=$('#star'),on=p.best&&in_;b.hidden=!in_||gone;lab(b,on?'★':'☆','ベスト');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);strip()}
+  const b=$('#star'),on=p.best&&in_;b.hidden=!in_||gone;lab(b,on?'★':'☆',T('ベスト','Best'));b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);strip()}
 function redraw(){const y=scrollY;dirty=false;draw(tab);scrollTo(0,y)}
 $('#star').onclick=async()=>{stop();const p=now(),best=!p.best,b=$('#star');b.disabled=true;p.best=best;dirty=true;mark();
   try{const r=await fetch('../api/stars',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({album:AID,photo:p.f,best})});if(!r.ok)throw 0}
-  catch(e){p.best=!best;if(now()===p)mark();$('#when').textContent='保存できませんでした。再読み込みしてください'}b.disabled=false};
+  catch(e){p.best=!best;if(now()===p)mark();$('#when').textContent=failed()}b.disabled=false};
 function open(n){if(!isOpen()){history.pushState({box:1},'');box.classList.add('on');box.classList.remove('bare');box.classList.toggle('scenes',SCENES.length>0);document.body.style.overflow='hidden';glide(0,0)}show(n)}
 function stop(){if(!timer)return;clearInterval(timer);timer=null;$('#pause').textContent='▶';if(lock){lock.release();lock=null}box.classList.remove('bare')}
 function play(){stop();timer=setInterval(()=>show(i+1,900),3500);$('#pause').textContent='⏸';box.classList.add('bare');if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(timer)lock=l;else l.release()}).catch(()=>{})}
@@ -112,7 +115,7 @@ async function change(add,remove){
     for(const c of DATA)c.photos=c.photos.filter(q=>!out.includes(q.f));
     for(const q of add)if(!find(q.f))DATA[ci].photos.push(q);
     DATA[ci].photos.sort((x,y)=>x.f.localeCompare(y.f));dirty=true;mark()}
-  catch(e){$('#when').textContent='保存できませんでした。再読み込みしてください'}btns.forEach(b=>b.disabled=false)}
+  catch(e){$('#when').textContent=failed()}btns.forEach(b=>b.disabled=false)}
 $('#add').onclick=()=>{const p=now(),has=find(p.f);has?change([],[has]):change([p],[])};
 $('#swap').onclick=()=>{const b=base();if(b)change([now()],[b])};
 // Trash: photos are only hidden, so putting one back restores it where it was.
@@ -123,17 +126,17 @@ function toast(text,back){const t=$('#toast');t.firstChild.textContent=text;undo
 $('#toast button').onclick=()=>{$('#toast').classList.remove('on');if(undo)undo()};
 async function setTrash(files,on){const apply=v=>files.forEach(f=>v?dead.add(f):dead.delete(f));apply(on);
   try{for(let k=0;k<files.length;k+=100){const r=await fetch('../api/trash',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({album:AID,photos:files.slice(k,k+100),gone:on})});if(!r.ok)throw 0}return true}
-  catch(e){apply(!on);toast('保存できませんでした。再読み込みしてください');if(isOpen())dirty=true;else redraw();return false}}
+  catch(e){apply(!on);toast(failed());if(isOpen())dirty=true;else redraw();return false}}
 $('#trash').onclick=()=>{stop();commit();const p=now(),on=!dead.has(p.f),k=i,t=thumbs[k],peeked=!!peek;setTrash([p.f],on);dirty=true;
   if(peeked){peek=null;render(180)}else{list.splice(k,1);thumbs.splice(k,1);if(list.length)show(k,180);else close()}
-  toast(on?'ゴミ箱に入れました':'元に戻しました',()=>{setTrash([p.f],!on);if(!isOpen()){redraw();return}dirty=true;if(!peeked){list.splice(k,0,p);thumbs.splice(k,0,t);show(k,180)}else render(180)})};
+  toast(on?T('ゴミ箱に入れました','Moved to trash'):T('元に戻しました','Restored'),()=>{setTrash([p.f],!on);if(!isOpen()){redraw();return}dirty=true;if(!peeked){list.splice(k,0,p);thumbs.splice(k,0,t);show(k,180)}else render(180)})};
 // choosing many at once
-function bar(){$('#pickbar').classList.toggle('on',selecting);const b=$('#pickgo');b.textContent=(tab==='trash'?'↩ 元に戻す ':'🗑 ゴミ箱へ ')+picked.size+'枚';b.disabled=!picked.size}
+function bar(){$('#pickbar').classList.toggle('on',selecting);const b=$('#pickgo');b.textContent=tab==='trash'?T('↩ 元に戻す '+picked.size+'枚','↩ Restore '+picked.size):T('🗑 ゴミ箱へ '+picked.size+'枚','🗑 Trash '+picked.size);b.disabled=!picked.size}
 function select(on){selecting=on;picked.clear();document.body.classList.toggle('selecting',on);for(const t of main.querySelectorAll('.tile.sel'))t.classList.remove('sel');bar()}
 function tap(n,t){if(!selecting){open(n);return}const f=list[n].f;picked.has(f)?picked.delete(f):picked.add(f);t.classList.toggle('sel',picked.has(f));bar()}
 $('#pickno').onclick=()=>select(false);
 $('#pickgo').onclick=()=>{const files=[...picked],on=tab!=='trash';setTrash(files,on);select(false);redraw();
-  toast(files.length+'枚を'+(on?'ゴミ箱に入れました':'元に戻しました'),()=>{setTrash(files,!on);redraw()})};
+  toast(on?T(files.length+'枚をゴミ箱に入れました',plural(files.length,'photo')+' moved to trash'):T(files.length+'枚を元に戻しました',plural(files.length,'photo')+' restored'),()=>{setTrash(files,!on);redraw()})};
 function counts(){const all=DATA.flatMap(c=>c.photos).filter(p=>!dead.has(p.f));return{trash:DATA.reduce((n,c,k)=>n+gone(k).length,0),rest:DATA.reduce((n,c,k)=>n+rest(k).length,0),all:all.length,full:all.length+DATA.reduce((n,c,k)=>n+rest(k).length,0),best:all.filter(p=>p.best).length,video:DATA.reduce((n,c)=>n+c.videos.length,0)}}
 function draw(next){
   if(next!==tab&&selecting)select(false);tab=next;main.innerHTML='';chips.innerHTML='';list=[];thumbs=[];
@@ -141,34 +144,34 @@ function draw(next){
     const ps=tab==='video'?[]:tab==='full'?[...c.photos.filter(p=>!dead.has(p.f)),...rest(ci)].sort((a,b)=>a.f.localeCompare(b.f)):tab==='trash'?gone(ci):tab==='rest'?rest(ci):c.photos.filter(p=>!dead.has(p.f)&&(tab==='all'||p.best)),vs=tab==='all'||tab==='full'||tab==='video'?c.videos:[];
     if(!ps.length&&!vs.length)return;
     const s=document.createElement('section');s.innerHTML='<h2 class="ch"></h2><p class="count"></p><div class="grid"></div>';
-    const d=c.title.match(/^(.*?)\s*[(（](.*?)[)）]\s*$/);s.querySelector('h2').textContent=d?d[1]:c.title;
-    s.querySelector('.count').textContent=[d&&d[2],ps.length&&ps.length+'枚',vs.length&&'動画'+vs.length+'本'].filter(Boolean).join('　');
+    const title=EN&&c.en||c.title,d=title.match(/^(.*?)\s*[(（](.*?)[)）]\s*$/);s.querySelector('h2').textContent=d?d[1]:title;
+    s.querySelector('.count').textContent=[d&&d[2],ps.length&&T(ps.length+'枚',plural(ps.length,'photo')),vs.length&&T('動画'+vs.length+'本',plural(vs.length,'video'))].filter(Boolean).join('　');
     const wide=innerWidth>=900;
     ps.forEach((p,k)=>{const n=list.push(p)-1,t=document.createElement('button'),m=new Image();t.className=p.best&&tab!=='best'?'tile best':'tile';t.style.setProperty('--r',RATIO[p.f]||1);
       if(tab==='full'&&!find(p.f))t.classList.add('out');
-      const sc=sceneOf(p.f),more=tab!=='rest'&&tab!=='full'&&sc?restOf(sc).length:0;if(more){t.dataset.more='＋'+more;t.title='この場面に未収録が'+more+'枚'}
-      m.loading='lazy';m.decoding='async';m.alt=c.title+' '+(k+1);m.src=(wide?'mid/':'thumb/')+p.f;t.append(m);t.dataset.f=p.f;talkBadge(t);t.onclick=()=>tap(n,t);thumbs.push(t);s.querySelector('.grid').append(t)});
+      const sc=sceneOf(p.f),more=tab!=='rest'&&tab!=='full'&&sc?restOf(sc).length:0;if(more){t.dataset.more='＋'+more;t.title=T('この場面に未収録が'+more+'枚',more+' more from this scene')}
+      m.loading='lazy';m.decoding='async';m.alt=title+' '+(k+1);m.src=(wide?'mid/':'thumb/')+p.f;t.append(m);t.dataset.f=p.f;talkBadge(t);t.onclick=()=>tap(n,t);thumbs.push(t);s.querySelector('.grid').append(t)});
     if(vs.length){const g=document.createElement('div');g.className='videos';s.append(g);
       for(const v of vs){const e=document.createElement('video');e.controls=true;e.playsInline=true;e.preload='none';e.src='video/'+v+'.mp4';e.poster='video/'+v+'.jpg';
         e.onplay=()=>document.querySelectorAll('video').forEach(o=>{if(o!==e)o.pause()});g.append(e)}}
     if(tab==='rest'){const grid=s.querySelector('.grid'),tiles=new Map(ps.map((p,k)=>[p.f,grid.children[k]]));grid.remove();
       for(const sc of SCENES.filter(x=>x.chapter===ci&&restOf(x).length)){
         const fs=jpg(sc).filter(f=>!dead.has(f)).sort(),row=document.createElement('div'),h=document.createElement('p'),m=fs[0].match(/^\d+-(\d+)-(\d+)_(\d\d)(\d\d)/),kept=fs.filter(find);
-        h.className='when';h.textContent=(m?+m[1]+'/'+ +m[2]+' '+m[3]+':'+m[4]+'　':'')+(kept.length?'収録 '+kept.length+'枚・':'')+'未収録 '+restOf(sc).length+'枚';row.className='scene';
-        for(const f of kept){const q=find(f),n=list.push(q)-1,t=document.createElement('button'),im=new Image();t.className='tile kept';t.style.setProperty('--r',RATIO[f]||1);im.loading='lazy';im.src='thumb/'+f;im.alt='収録中';t.append(im);t.onclick=()=>tap(n,t);thumbs.push(t);row.append(t)}
+        h.className='when';h.textContent=(m?+m[1]+'/'+ +m[2]+' '+m[3]+':'+m[4]+'　':'')+(kept.length?T('収録 '+kept.length+'枚・',kept.length+' in album · '):'')+T('未収録 '+restOf(sc).length+'枚',restOf(sc).length+' not in album');row.className='scene';
+        for(const f of kept){const q=find(f),n=list.push(q)-1,t=document.createElement('button'),im=new Image();t.className='tile kept';t.style.setProperty('--r',RATIO[f]||1);im.loading='lazy';im.src='thumb/'+f;im.alt=T('収録中','In album');t.append(im);t.onclick=()=>tap(n,t);thumbs.push(t);row.append(t)}
         for(const f of fs)if(tiles.has(f))row.append(tiles.get(f));
         s.append(h,row)}}
     main.append(s);
-    const b=document.createElement('button');b.textContent=c.title.replace(/\s*[(（].*?[)）]\s*/g,'');b.onclick=()=>s.scrollIntoView({behavior:'smooth'});b.sec=s;chips.append(b);
+    const b=document.createElement('button');b.textContent=title.replace(/\s*[(（].*?[)）]\s*/g,'');b.onclick=()=>s.scrollIntoView({behavior:'smooth'});b.sec=s;chips.append(b);
   });
-  if(!main.children.length)main.innerHTML='<p style="text-align:center;margin-top:40px;color:var(--sub)">'+(tab==='trash'?'ゴミ箱は空です。':tab==='rest'?'未収録の写真はありません。':'まだありません。写真を開いて「☆ ベストにする」で追加できます。')+'</p>';
+  if(!main.children.length)main.innerHTML='<p style="text-align:center;margin-top:40px;color:var(--sub)">'+(tab==='trash'?T('ゴミ箱は空です。','The trash is empty.'):tab==='rest'?T('未収録の写真はありません。','Every photo is in the album.'):T('まだありません。写真を開いて「☆ ベストにする」で追加できます。','Nothing here yet. Open a photo and tap ☆ Best to add one.'))+'</p>';
   chips.hidden=chips.children.length<2;
   if(tab==='rest'||tab==='trash'){const rest_=tab==='rest';
-    main.insertAdjacentHTML('afterbegin','<div class="hint"><p></p><div><button data-do="select">☑ まとめて選ぶ</button><button data-do="other"></button></div></div>');
+    main.insertAdjacentHTML('afterbegin','<div class="hint"><p></p><div><button data-do="select">'+T('☑ まとめて選ぶ','☑ Select several')+'</button><button data-do="other"></button></div></div>');
     const h=main.firstChild,[sel,other]=h.querySelectorAll('button');
-    h.firstChild.textContent=rest_?'✓ がアルバムに入っている写真、その右が同じ場面の未収録です。':'ゴミ箱の写真はアルバムに表示されません。いつでも戻せます。';
-    other.textContent=rest_?'🗑 ゴミ箱 '+counts().trash+'枚':'‹ 未収録に戻る';other.onclick=()=>{draw(rest_?'trash':'rest');scrollTo(0,main.offsetTop-70)};
-    sel.onclick=()=>select(!selecting);if(rest_)h.insertAdjacentHTML('beforeend','<a href="pick.html">似た写真を見比べて選ぶ ›</a>')}
+    h.firstChild.textContent=rest_?T('✓ がアルバムに入っている写真、その右が同じ場面の未収録です。','✓ marks photos in the album; to the right are others from the same scene.'):T('ゴミ箱の写真はアルバムに表示されません。いつでも戻せます。','Photos in the trash are hidden from the album. You can restore them any time.');
+    other.textContent=rest_?T('🗑 ゴミ箱 '+counts().trash+'枚','🗑 Trash ('+counts().trash+')'):T('‹ 未収録に戻る','‹ Back');other.onclick=()=>{draw(rest_?'trash':'rest');scrollTo(0,main.offsetTop-70)};
+    sel.onclick=()=>select(!selecting);if(rest_)h.insertAdjacentHTML('beforeend','<a href="pick.html">'+T('似た写真を見比べて選ぶ ›','Compare similar photos ›')+'</a>')}
   const n=counts();document.querySelectorAll('.tabs button').forEach(b=>{const t=b.dataset.tab;b.classList.toggle('on',t===(tab==='trash'?'rest':tab));b.hidden=(t==='video'&&!n.video)||((t==='rest'||t==='full')&&!SCENES.length);b.querySelector('small').textContent=n[t]});
   $('#play').hidden=tab==='video'||tab==='trash';spy();
 }
@@ -183,25 +186,25 @@ $('#play').onclick=()=>{if(!list.length)return;open(0);play()};
 // Comments: anyone in the family can write one; the name typed once is remembered on that device.
 let talks=[],likes={};
 const badges=()=>{for(const t of main.querySelectorAll('.tile[data-f]'))talkBadge(t)};
-function likeDraw(){const h=likes[now().f]||{},b=$('#like');lab(b,h.mine?'❤️':'🤍',h.n?'いいね '+h.n:'いいね');b.classList.toggle('liked',!!h.mine);const f=$('#fans');f.hidden=!h.n;f.textContent=h.n?'❤️ '+h.names.join('、'):'';b.setAttribute('aria-pressed',!!h.mine)}
+function likeDraw(){const h=likes[now().f]||{},b=$('#like');lab(b,h.mine?'❤️':'🤍',T('いいね','Like')+(h.n?' '+h.n:''));b.classList.toggle('liked',!!h.mine);const f=$('#fans');f.hidden=!h.n;f.textContent=h.n?'❤️ '+h.names.map(shown).join(T('、',', ')):'';b.setAttribute('aria-pressed',!!h.mine)}
 // The name shown next to a like is asked once per device and shared with comments.
 let unnamed=false,me='';
 function myName(){let n='';try{n=localStorage.getItem('who')||''}catch(e){}if(n||me||unnamed)return n||me;
-  n=(prompt('お名前を教えてください（いいねに表示します）')||'').trim().slice(0,20);if(!n){unnamed=true;return''}try{localStorage.setItem('who',n)}catch(e){}form.who.value=n;return n}
+  n=(prompt(T('お名前を教えてください（いいねに表示します）','Your name (shown next to your like)'))||'').trim().slice(0,20);if(!n){unnamed=true;return''}try{localStorage.setItem('who',n)}catch(e){}form.who.value=n;return n}
 $('#like').onclick=async()=>{const photo=now().f,old=likes[photo]||{n:0,mine:false,names:[]},on=!old.mine,name=on?myName():'',set=v=>{likes[photo]=v;if(isOpen())likeDraw();badges()};
   set({n:old.n+(on?1:-1),mine:on,names:on?[...old.names,name||'家族']:old.names});if(on)$('#like').firstChild.animate([{transform:'scale(1)'},{transform:'scale(1.6)'},{transform:'scale(1)'}],{duration:350,easing:'ease-out'});
   $('#like').disabled=true;
   try{const r=await fetch('../api/likes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({album:AID,photo,on,name})});if(!r.ok)throw 0;set(await r.json())}
-  catch(e){set(old);toast('保存できませんでした。再読み込みしてください')}$('#like').disabled=false};
+  catch(e){set(old);toast(failed())}$('#like').disabled=false};
 const talk=$('#talk'),form=talk.querySelector('form'),ul=talk.querySelector('ul');
 const talkOf=f=>talks.filter(c=>c.photo===f);
 function talkBadge(t){const n=talkOf(t.dataset.f).length,h=likes[t.dataset.f];let e=t.querySelector('.said');if(!n&&!(h&&h.n)){if(e)e.remove();return}if(!e){e=document.createElement('i');e.className='said';t.append(e)}e.textContent=[h&&h.n&&'❤️ '+h.n,n&&'💬 '+n].filter(Boolean).join('　')}
-function talkDraw(){if(!list.length&&!peek)return;likeDraw();const p=now(),cs=talkOf(p.f),b=$('#say');lab(b,'💬',cs.length?'コメント '+cs.length:'コメント');b.classList.toggle('has',cs.length>0);
-  ul.innerHTML='';if(!cs.length)ul.innerHTML='<li class="none">まだコメントはありません。</li>';
+function talkDraw(){if(!list.length&&!peek)return;likeDraw();const p=now(),cs=talkOf(p.f),b=$('#say');lab(b,'💬',T('コメント','Comment')+(cs.length?' '+cs.length:''));b.classList.toggle('has',cs.length>0);
+  ul.innerHTML='';if(!cs.length)ul.innerHTML='<li class="none">'+T('まだコメントはありません。','No comments yet.')+'</li>';
   for(const c of cs){const li=document.createElement('li'),h=document.createElement('small'),t=document.createElement('p'),d=new Date(c.at.replace(' ','T')+'Z');
-    h.textContent=c.name+'　'+(d.getMonth()+1)+'/'+d.getDate();t.textContent=c.body;li.append(h,t);
-    if(c.mine){const x=document.createElement('button');x.type='button';x.textContent='削除';x.onclick=async()=>{if(!confirm('このコメントを削除しますか？'))return;
-      try{await send({album:AID,remove:c.id});talks=talks.filter(q=>q.id!==c.id);talkRefresh()}catch(e){toast('削除できませんでした。再読み込みしてください')}};h.append(x)}
+    h.textContent=shown(c.name)+'　'+(d.getMonth()+1)+'/'+d.getDate();t.textContent=c.body;li.append(h,t);
+    if(c.mine){const x=document.createElement('button');x.type='button';x.textContent=T('削除','Delete');x.onclick=async()=>{if(!confirm(T('このコメントを削除しますか？','Delete this comment?')))return;
+      try{await send({album:AID,remove:c.id});talks=talks.filter(q=>q.id!==c.id);talkRefresh()}catch(e){toast(T('削除できませんでした。再読み込みしてください','Could not delete. Please reload.'))}};h.append(x)}
     ul.append(li)}}
 function talkRefresh(){talkDraw();badges()}
 async function send(body){const r=await fetch('../api/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw 0;return r.json()}
@@ -215,7 +218,7 @@ $('#say').onclick=()=>talkOpen(!talk.classList.contains('on'));$('#talkx').oncli
 let draftFor='';form.body.oninput=()=>draftFor=now().f;
 form.onsubmit=async e=>{e.preventDefault();const who=form.who.value.trim(),text=form.body.value.trim(),photo=draftFor||now().f,b=form.querySelector('button');if(!who||!text)return;b.disabled=true;
   try{talks.push(await send({album:AID,photo,name:who,body:text}));try{localStorage.setItem('who',who)}catch(x){}form.body.value='';draftFor='';talkRefresh();ul.scrollTop=ul.scrollHeight}
-  catch(x){toast('送信できませんでした。再読み込みしてください')}b.disabled=false};
+  catch(x){toast(T('送信できませんでした。再読み込みしてください','Could not send. Please reload.'))}b.disabled=false};
 draw('all');
 fetch('../api/comments?album='+AID,{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(r=>{talks=r.comments||[];if(isOpen())talkRefresh();else badges()}).catch(()=>{});
 fetch('../api/likes?album='+AID,{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(r=>{me=r.me||'';if(!form.who.value)form.who.value=me;for(const h of r.likes||[])likes[h.photo]=h;if(isOpen())likeDraw();badges()}).catch(()=>{});

@@ -106,3 +106,4 @@ body.selecting .tile.sel::before{content:"✓";background:var(--accent);color:#f
 #fans{position:absolute;z-index:1;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom));max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#000a;color:#fff;border-radius:99px;padding:5px 12px;font-size:.8rem;pointer-events:none}
 #box.scenes #fans{bottom:calc(202px + env(safe-area-inset-bottom))}#box.bare #fans{bottom:calc(14px + env(safe-area-inset-bottom))}
 .out-link{display:inline-block;color:var(--sub);border:1px solid var(--line);border-radius:99px;padding:11px 22px;font-size:.88rem}
+.lang{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));right:12px;border:1px solid var(--line);background:var(--glass);color:var(--ink);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:99px;padding:8px 14px;font-size:.82rem;font-weight:700}

@@ -3,9 +3,11 @@
 !*/
 !/.gitignore
 !/README.md
+!/README.ja.md
 !/iphone-library/tools/*.py
 !/iphone-library/tools/*.swift
 !/iphone-library/tools/album.js
+!/iphone-library/tools/i18n.js
 !/iphone-library/tools/album.css
 !/iphone-library/tools/picker.html
 !/iphone-library/tools/shared-picker.html
