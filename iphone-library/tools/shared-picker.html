@@ -1,0 +1,59 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>写真選び __TITLE__</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Maru Gothic ProN",-apple-system,sans-serif;background:#1d1916;color:#eee;height:100dvh;display:flex;flex-direction:column}
+header,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px}header b{margin-right:auto}progress{width:100%}
+button,select{font-size:.95rem;border:1px solid #777;background:#2b2a27;color:#eee;border-radius:99px;padding:8px 16px}button.main{background:#f0946a;color:#000;border:0}
+#grid{flex:1;min-height:0;display:grid;gap:8px;padding:0 12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));grid-auto-rows:minmax(220px,1fr);overflow:auto}
+figure{margin:0;position:relative;border:4px solid transparent;border-radius:10px;min-height:0;cursor:pointer;background:#000}figure.on{border-color:#f0946a}figure:not(.on) img{opacity:.55}
+img{width:100%;height:100%;object-fit:contain;display:block}figcaption{position:absolute;left:6px;top:6px;background:#000b;border-radius:6px;padding:3px 8px;font-size:.85rem}
+figure button{position:absolute;bottom:6px;padding:4px 10px}.z{left:6px}.s{right:6px}
+#zoom{position:fixed;inset:0;background:#000;display:none}#zoom.open{display:block}
+header{padding-top:calc(8px + env(safe-area-inset-top))}footer{padding-bottom:calc(10px + env(safe-area-inset-bottom));justify-content:center}
+header a{color:#f0946a;text-decoration:none;padding:8px 4px}button{min-height:44px;touch-action:manipulation}#pos{width:100%;font-size:.9rem}progress{height:8px;accent-color:#f0946a}
+#next{font-weight:bold;min-width:240px}#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#000d;border-radius:99px;padding:12px 22px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}#toast.on{opacity:1}
+@media(max-width:600px){#next{order:-1;width:100%}footer button:not(#next){flex:1;padding:8px 4px;font-size:.85rem}#grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(200px,1fr)}#grid.one{grid-template-columns:1fr}figure button{font-size:.8rem}}
+@media(hover:none),(max-width:600px){.keys{display:none}}figure{transition:border-color .2s}img{transition:opacity .2s}button:active{transform:scale(.95)}button{transition:transform .1s}
+figure .d{top:6px;right:6px;bottom:auto;min-height:40px;padding:4px 10px}#toast{display:flex;gap:12px;align-items:center}#toast.on{pointer-events:auto}
+</style>
+<body><header><a href="index.html">‹ アルバム</a><b>__TITLE__</b><select id="jump" aria-label="場面を選ぶ"></select><span id="pos"></span></header><progress id="bar"></progress>
+<div id="grid"></div><footer><button id="prev">‹ 前へ</button><button id="none">全部不要</button><button id="all">全部残す</button><button id="skip">未決定へ ›</button><button id="next" class="main">決定して次へ</button>
+<span class="keys">数字で選ぶ・Enterで決定・←→で移動</span></footer><div id="toast" role="status">保存しました ✓</div>
+<div id="zoom"><img></div>
+<script>const G=__DATA__,API='../api/picks';let state={},i=0,msg='',dead=new Set(),undo=null;
+const $=s=>document.querySelector(s),grid=$('#grid'),zoom=$('#zoom');
+const id=n=>G[n].items[0].f,cur=n=>state[id(n)]||{on:G[n].items.filter(x=>x.on).map(x=>x.f),star:G[n].items.filter(x=>x.star).map(x=>x.f),done:false};
+function set(fn){const s=structuredClone(cur(i));fn(s);state[id(i)]=s;draw()}
+async function load(){try{const r=await fetch(API+'?album=__ID__',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();const at={};for(const x of d.picks){state[x.scene]={on:x.on,star:x.star,by:x.by,done:true};at[x.scene]=x.at}
+const m=await fetch('../api/stars?album=__ID__',{cache:'no-store'}).then(r=>r.ok?r.json():{stars:[]});dead=new Set((await fetch('../api/trash?album=__ID__',{cache:'no-store'}).then(r=>r.ok?r.json():{trash:[]})).trash);
+const marks=new Map(m.stars.map(s=>[s.photo,s]));
+G.forEach((g,n)=>{for(const x of g.items){const s=marks.get(x.img);if(!s||(at[id(n)]&&s.at<at[id(n)]))continue;const v=structuredClone(cur(n));v.star=v.star.filter(f=>f!==x.f);if(s.best){v.star.push(x.f);if(!v.on.includes(x.f))v.on.push(x.f)}state[id(n)]=v}});msg=''}catch(e){msg='保存先につながりません。再読み込みしてください'}}
+const flip=(a,f)=>a.includes(f)?a.splice(a.indexOf(f),1):a.push(f);
+function toggle(n){const x=G[i].items[n];if(x)set(s=>{flip(s.on,x.f);s.star=s.star.filter(f=>s.on.includes(f))})}
+const empty=n=>G[n].items.every(x=>dead.has(x.img)),open_=(g,k)=>!cur(k).done&&!empty(k);
+function go(n){const d=n<i?-1:1;n=Math.max(0,Math.min(G.length-1,n));let k=n;while(k>=0&&k<G.length&&empty(k))k+=d;if(k<0||k>=G.length){k=n;while(k>=0&&k<G.length&&empty(k))k-=d}i=k>=0&&k<G.length?k:n;draw()}
+// Move on at once and save behind the scenes; come back to the scene if saving fails.
+let lastTap=0;async function done(){if(Date.now()-lastTap<300)return;lastTap=Date.now();const k=i,key=id(k),s=cur(k),before=state[key];
+state[key]={on:s.on,star:s.star,done:true};msg='';const n=G.findIndex((g,j)=>j>k&&open_(g,j));go(n<0?k+1:n);toast();
+try{const r=await fetch(API,{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({album:'__ID__',scene:key,on:s.on,star:s.star})});if(!r.ok)throw 0;state[key].by=(await r.json()).by}
+catch(e){if(before)state[key]=before;else state[key]={on:s.on,star:s.star,done:false};msg='保存できませんでした。もう一度押してください';go(k)}}
+addEventListener('visibilitychange',()=>{if(!document.hidden)load().then(draw)});
+let shown=-1;
+function draw(){const g=G[i],s=empty(i)?{on:[],star:[],done:false}:cur(i);$('#next').disabled=$('#all').disabled=$('#none').disabled=empty(i);
+if(shown!==i){shown=i;grid.innerHTML='';grid.className=g.items.length===1?'one':'';for(const k of [1,2])if(G[i+k])G[i+k].items.forEach(x=>new Image().src='mid/'+x.img);
+g.items.forEach((x,n)=>{const f=document.createElement('figure');f.innerHTML='<img><figcaption></figcaption><button class="z">拡大</button><button class="s"></button><button class="d" aria-label="ゴミ箱に入れる">🗑</button>';f.querySelector('.d').onclick=e=>{e.stopPropagation();trash(x.img,true)};
+const m=f.querySelector('img');m.decoding='async';m.src='mid/'+x.img;f.querySelector('figcaption').textContent=(n+1)+(g.items.length>1&&n===g.top?' おすすめ':'');
+f.onclick=()=>toggle(n);f.querySelector('.z').onclick=e=>{e.stopPropagation();zoom.querySelector('img').src='img/'+x.img;zoom.classList.add('open')};
+f.querySelector('.s').onclick=e=>{e.stopPropagation();set(s=>{flip(s.star,x.f);if(s.star.includes(x.f)&&!s.on.includes(x.f))s.on.push(x.f)})};grid.append(f)});
+grid.animate([{opacity:0,transform:'translateX(14px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'})}
+g.items.forEach((x,n)=>{const f=grid.children[n];f.hidden=dead.has(x.img);f.classList.toggle('on',s.on.includes(x.f));f.querySelector('.s').textContent=s.star.includes(x.f)?'★ ベスト':'☆'});
+const d=G.filter((g,k)=>!open_(g,k)).length;[...$('#jump').options].forEach((o,n)=>{const t=o.text.replace(/^🗑 /,'');o.text=(empty(n)?'🗑 ':'')+t});$('#pos').textContent=g.time+'　場面 '+(i+1)+' / '+G.length+'　残り '+(G.length-d)+(s.done?' ✓'+(s.by?' '+s.by+'さんが決定':''):'')+(msg?'  '+msg:'');$('#bar').max=G.length;$('#bar').value=d;$('#jump').value=i}
+G.forEach((g,n)=>$('#jump').add(new Option((n+1)+': '+g.time+'('+g.items.length+'枚)',n)));$('#jump').onchange=e=>go(+e.target.value);
+$('#prev').onclick=()=>go(i-1);$('#next').onclick=done;$('#none').onclick=()=>set(s=>{s.on=[];s.star=[]});$('#all').onclick=()=>set(s=>s.on=G[i].items.filter(x=>!dead.has(x.img)).map(x=>x.f));zoom.onclick=()=>zoom.classList.remove('open');
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.target.tagName==='SELECT')return;const k=e.key;if(zoom.classList.contains('open')){zoom.classList.remove('open');return}
+if(k>='1'&&k<='9')toggle(k-1);else if(k==='0')$('#none').click();else if(k==='a')$('#all').click();else if(k==='Enter'){e.preventDefault();done()}else if(k==='ArrowLeft')go(i-1);else if(k==='ArrowRight')go(i+1)});
+async function trash(f,on){const set=v=>v?dead.add(f):dead.delete(f);const at=i;set(on);draw();undo=on?()=>trash(f,false).then(()=>go(at)):null;const all=on&&empty(at);toast(all?'この場面は全部ゴミ箱に入りました':on?'ゴミ箱に入れました':'元に戻しました');if(all)go(at+1);
+try{const r=await fetch('../api/trash',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({album:'__ID__',photos:[f],gone:on})});if(!r.ok)throw 0}catch(e){set(!on);msg='保存できませんでした。もう一度押してください';draw()}}
+function toast(text='保存しました ✓'){const t=$('#toast');t.textContent=text;if(undo){const b=document.createElement('button');b.textContent='元に戻す';const u=undo;undo=null;b.onclick=()=>{t.classList.remove('on');u()};t.append(b)}clearTimeout(t.timer);t.timer=setTimeout(()=>t.classList.remove('on'),4000);t.classList.add('on')}
+$('#skip').onclick=()=>{let n=G.findIndex((g,k)=>k>i&&open_(g,k));if(n<0)n=G.findIndex(open_);if(n<0){msg='すべて決定済みです';draw()}else go(n)};
+let start=null;grid.addEventListener('touchstart',e=>{start=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+grid.addEventListener('touchend',e=>{if(!start)return;const dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];start=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)){e.preventDefault();go(i+(dx<0?1:-1))}});
+load().then(()=>{const first=G.findIndex(open_);go(first<0?0:first)})</script></body></html>

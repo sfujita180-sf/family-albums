@@ -1,0 +1,29 @@
+# Only code is tracked. Photos, videos, manifests and album data stay local.
+*
+!*/
+!/.gitignore
+!/README.md
+!/iphone-library/tools/*.py
+!/iphone-library/tools/*.swift
+!/iphone-library/tools/album.js
+!/iphone-library/tools/album.css
+!/iphone-library/tools/picker.html
+!/iphone-library/tools/shared-picker.html
+!/albums/web/functions/**/*.js
+!/albums/web/schema.sql
+!/albums/web/wrangler.toml.example
+!/albums/web/package.json
+!/albums/web/package-lock.json
+/albums/web/node_modules/
+# one-off scripts kept locally
+/iphone-library/tools/picker.py
+/iphone-library/tools/picker.html
+/iphone-library/tools/viewer.py
+/iphone-library/tools/trash.py
+/iphone-library/tools/summary.py
+/iphone-library/tools/dedupe.py
+/iphone-library/tools/apply.py
+/iphone-library/tools/cands.py
+/albums/site/
+/albums/publish/
+/Photos Library.photoslibrary/

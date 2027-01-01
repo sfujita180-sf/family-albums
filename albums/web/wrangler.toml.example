@@ -1,0 +1,14 @@
+name = "family-albums"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "../publish"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "family-albums"
+database_id = "<your D1 database id>"
+
+# Set these with `npx wrangler pages secret put NAME`, never in this file:
+#   ACCESS_TEAM  your Cloudflare Access team name
+#   ACCESS_AUD   the Access application's audience tag
+#   OWNER        email of the account that may open private albums
+#   NAMES        JSON, account (part before @) -> display name, e.g. {"alice":"Mom"}
