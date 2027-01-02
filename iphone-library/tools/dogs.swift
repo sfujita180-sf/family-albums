@@ -3,7 +3,7 @@ import Vision
 import ImageIO
 
 // On-device dog detection. Appends "file<TAB>confidence" to dogs.tsv; files already listed are skipped.
-let lib = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Pictures/iphone-library")
+let lib = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent().deletingLastPathComponent()
 let inbox = lib.appendingPathComponent("originals")
 let out = lib.appendingPathComponent("dogs.tsv")
 let fm = FileManager.default

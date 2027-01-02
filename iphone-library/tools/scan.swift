@@ -3,7 +3,7 @@ import ImageIO
 import AVFoundation
 
 // Reads date and GPS metadata only; writes manifest.tsv (file, kind, taken, lat, lon, bytes).
-let lib = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Pictures/iphone-library")
+let lib = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.deletingLastPathComponent().deletingLastPathComponent()
 let inbox = lib.appendingPathComponent("inbox")
 let fm = FileManager.default
 let names = (try! fm.contentsOfDirectory(atPath: inbox.path)).filter { !$0.hasPrefix(".") }.sorted()

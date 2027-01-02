@@ -1,7 +1,7 @@
 """Write albums/<id>/groups.json (scenes for the shared picker) from albums/<id>/work/<list>."""
 import csv, datetime as dt, json, os, subprocess, sys
 THRESHOLD = 0.75
-home = os.path.expanduser('~/Pictures'); lib = f'{home}/iphone-library'; aid, listing = sys.argv[1], sys.argv[2]
+home = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); lib = f'{home}/iphone-library'; aid, listing = sys.argv[1], sys.argv[2]
 skip = set(sys.argv[3:])  # line numbers to leave out
 base = f'{home}/albums/{aid}'
 taken = {r['file']: r['taken'] for r in csv.DictReader(open(f'{lib}/manifest.tsv'), delimiter='\t', quoting=csv.QUOTE_NONE)}

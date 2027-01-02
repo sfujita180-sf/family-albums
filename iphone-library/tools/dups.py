@@ -1,6 +1,6 @@
 """List duplicate pictures among everything the albums use. Writes dups.json {dropped: kept}."""
 import csv, glob, hashlib, json, os, subprocess, itertools
-home = os.path.expanduser('~/Pictures'); lib = f'{home}/iphone-library'
+home = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); lib = f'{home}/iphone-library'
 meta = {r['file']: r for r in csv.DictReader(open(f'{lib}/manifest.tsv'), delimiter='\t', quoting=csv.QUOTE_NONE)}
 files = set()
 for conf in glob.glob(f'{home}/albums/*/album.json'):

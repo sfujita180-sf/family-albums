@@ -2,7 +2,7 @@
 mkalbum.py list <id>  -> work/all.tsv (index, file) from albums/<id>/trips.json
 mkalbum.py make <id>  -> album.json + groups.json, leaving out albums/<id>/exclude.json"""
 import csv, datetime as dt, json, os, re, subprocess, sys
-home = os.path.expanduser('~/Pictures'); lib = f'{home}/iphone-library'; cmd, aid = sys.argv[1:3]
+home = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); lib = f'{home}/iphone-library'; cmd, aid = sys.argv[1:3]
 base = f'{home}/albums/{aid}'; os.makedirs(f'{base}/work', exist_ok=True)
 conf = json.load(open(f'{base}/trips.json'))
 rows = list(csv.DictReader(open(f'{lib}/manifest.tsv'), delimiter='\t', quoting=csv.QUOTE_NONE))

@@ -59,7 +59,7 @@ There is no upload screen. Photos are collected on the admin's Mac and published
 
 | Method | Best for | Steps |
 |---|---|---|
-| USB cable (recommended) | Hundreds of files, several GB | Open Image Capture on the Mac, select the iPhone, set the destination to `~/Pictures/iphone-library/inbox`, then "Download" or "Download All". Leave "delete after import" off. |
+| USB cable (recommended) | Hundreds of files, several GB | Open Image Capture on the Mac, select the iPhone, set the destination to `~/MyApps/family-albums/iphone-library/inbox`, then "Download" or "Download All". Leave "delete after import" off. |
 | AirDrop | A few dozen files | Select in Photos, share with AirDrop (include location under "Options"), then move the files into `inbox/`. |
 
 Supported formats: HEIC, JPEG, PNG, DNG, GIF and WebP photos; MOV, MP4 and M4V videos.
@@ -71,7 +71,7 @@ Photos taken by other family members can be sent to the admin by message. Some a
 Runs on macOS with Python 3, ffmpeg, Xcode Command Line Tools and Node.js. The scripts expect this layout:
 
 ```
-~/Pictures/
+~/MyApps/family-albums/
   iphone-library/
     inbox/        files to import
     originals/    imported originals
@@ -86,7 +86,7 @@ Runs on macOS with Python 3, ffmpeg, Xcode Command Line Tools and Node.js. The s
 ### 1. Prepare (once)
 
 ```sh
-cd ~/Pictures/iphone-library
+cd ~/MyApps/family-albums/iphone-library
 mkdir -p inbox originals
 for t in scan score resize tiny; do swiftc -O tools/$t.swift -o tools/$t; done
 echo '{}' > dups.json
@@ -103,7 +103,7 @@ python3 tools/organize.py
 
 ### 3. Define an album
 
-Create `~/Pictures/albums/<id>/trips.json`:
+Create `~/MyApps/family-albums/albums/<id>/trips.json`:
 
 ```json
 {
@@ -146,7 +146,7 @@ To add photos to an existing album by hand, add their file names to a chapter's 
 ### 5. Deploy
 
 ```sh
-cd ~/Pictures
+cd ~/MyApps/family-albums
 python3 iphone-library/tools/build.py
 rsync -a --delete albums/site/ albums/publish/
 (cd albums/web && npx wrangler pages deploy --branch main)
@@ -167,7 +167,7 @@ Set `"private": true` in `trips.json` and add the album `<id>` to `PRIVATE` in `
 2. Create a D1 database, put its id in `database_id`, and load the schema.
 
    ```sh
-   cd ~/Pictures/albums/web
+   cd ~/MyApps/family-albums/albums/web
    npm install
    npx wrangler d1 create family-albums
    npx wrangler d1 execute family-albums --remote --file=schema.sql

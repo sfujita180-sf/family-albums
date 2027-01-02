@@ -1,6 +1,6 @@
 """Move inbox/ files to originals/YYYY-MM-DD_HHMMSS_name and keep manifest.tsv. Never overwrites."""
 import csv, os, collections, re, time
-lib = os.path.expanduser('~/Pictures/iphone-library')
+lib = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 man = f'{lib}/manifest.tsv'
 read = lambda f: list(csv.DictReader(open(f), delimiter='\t', quoting=csv.QUOTE_NONE)) if os.path.exists(f) else []
 old_rows = read(man)

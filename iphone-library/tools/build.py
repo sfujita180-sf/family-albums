@@ -1,6 +1,6 @@
 """Build albums/site from every albums/<id>/album.json."""
 import csv, glob, html, json, os, re, subprocess
-home = os.path.expanduser('~/Pictures')
+home = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 lib, albums, site = f'{home}/iphone-library', f'{home}/albums', os.environ.get('SITE') or f'{home}/albums/site'
 rows = list(csv.DictReader(open(f'{lib}/manifest.tsv'), delimiter='\t', quoting=csv.QUOTE_NONE))
 by = {r['file']: r for r in rows}

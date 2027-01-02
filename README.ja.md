@@ -65,7 +65,7 @@
 
 | 方法 | 向いている場面 | 手順 |
 |---|---|---|
-| USB ケーブル(おすすめ) | 数百枚以上、数GB | Mac の「イメージキャプチャ」を開き、iPhone を選びます。読み込み先を `~/Pictures/iphone-library/inbox` にして「読み込む」か「すべて読み込む」を押します。「読み込み後に削除」はオフのままにします。 |
+| USB ケーブル(おすすめ) | 数百枚以上、数GB | Mac の「イメージキャプチャ」を開き、iPhone を選びます。読み込み先を `~/MyApps/family-albums/iphone-library/inbox` にして「読み込む」か「すべて読み込む」を押します。「読み込み後に削除」はオフのままにします。 |
 | AirDrop | 数十枚まで | iPhone の写真アプリで選んで、共有から AirDrop で Mac に送ります。「オプション」で位置情報を含めてください。届いたファイル(ダウンロードフォルダ)を `inbox/` に移します。 |
 
 対応している形式は、写真が HEIC、JPEG、PNG、DNG、GIF、WebP、動画が MOV、MP4、M4V です。
@@ -82,10 +82,10 @@
 
 ## アルバムを作る(管理する人向け)
 
-macOS で、`~/Pictures` の下に次の配置で使います。Python 3、ffmpeg、Xcode Command Line Tools、Node.js が必要です。
+macOS で、`~/MyApps/family-albums` の下に次の配置で使います。Python 3、ffmpeg、Xcode Command Line Tools、Node.js が必要です。
 
 ```
-~/Pictures/
+~/MyApps/family-albums/
   iphone-library/
     inbox/        取り込む写真と動画
     originals/    取り込み済みの原本
@@ -100,7 +100,7 @@ macOS で、`~/Pictures` の下に次の配置で使います。Python 3、ffmpe
 ### 1. 準備(最初の1回)
 
 ```sh
-cd ~/Pictures/iphone-library
+cd ~/MyApps/family-albums/iphone-library
 mkdir -p inbox originals
 for t in scan score resize tiny; do swiftc -O tools/$t.swift -o tools/$t; done
 echo '{}' > dups.json
@@ -117,7 +117,7 @@ python3 tools/organize.py
 
 ### 3. アルバムを定義する
 
-`~/Pictures/albums/<id>/trips.json` を作ります。
+`~/MyApps/family-albums/albums/<id>/trips.json` を作ります。
 
 ```json
 {
@@ -152,7 +152,7 @@ python3 tools/dups.py                # 重複を探して dups.json に書きま
 ### 5. 公開する
 
 ```sh
-cd ~/Pictures
+cd ~/MyApps/family-albums
 python3 iphone-library/tools/build.py
 rsync -a --delete albums/site/ albums/publish/
 (cd albums/web && npx wrangler pages deploy --branch main)
@@ -173,7 +173,7 @@ rsync -a --delete albums/site/ albums/publish/
 2. D1 データベースを作り、`database_id` を書いて、`schema.sql` を読み込みます。
 
    ```sh
-   cd ~/Pictures/albums/web
+   cd ~/MyApps/family-albums/albums/web
    npm install
    npx wrangler d1 create family-albums
    npx wrangler d1 execute family-albums --remote --file=schema.sql
